@@ -1,0 +1,29 @@
+sequenceDiagram
+    participant B as Borrower
+    participant LP as LoanPoolV2
+    participant RE as RiskEngineV2
+    participant BC as BondingCurveV2
+    participant DT as DynamicTranche
+    participant IM as InsuranceModule
+    participant OA as OracleAdapter
+
+    B->>LP: createLoan(amount, duration, collateral)
+    
+    LP->>RE: calculateRiskScore(borrower, amount, ...)
+    RE->>OA: getPrice(collateralToken)
+    OA-->>RE: price
+    RE-->>LP: riskScore
+    
+    LP->>BC: calculateTerms(amount, riskScore)
+    BC-->>LP: (trancheId, interestRate)
+    
+    LP->>DT: adjustTrancheAllocation(trancheId, amount, riskScore)
+    DT-->>LP: adjustedTrancheId
+    
+    LP->>IM: checkEligibility(loanId, riskScore, amount)
+    IM-->>LP: (eligible, premium, coverage)
+    
+    LP-->>B: loanId
+    
+    Note over LP,IM: NFT minted if eligible
+    Note over LP,IM: Insurance offered if eligible

@@ -1,0 +1,209 @@
+# docker-compose.deployment-v2.yml
+version: '3.8'
+
+services:
+  # Infrastructure blockchain
+  ganache:
+    image: trufflesuite/ganache:latest
+    container_name: lending-ganache
+    command: 
+      - "--deterministic"
+      - "--db=/data"
+      - "--networkId=5777"
+      - "--gasLimit=8000000"
+    volumes:
+      - ganache_data:/data
+    ports:
+      - "8545:8545"
+    networks:
+      - blockchain
+
+  # Hardhat node pour le développement
+  hardhat:
+    build:
+      context: .
+      dockerfile: Dockerfile.hardhat
+    container_name: lending-hardhat
+    environment:
+      - NETWORK=localhost
+      - MNEMONIC=${DEPLOYER_MNEMONIC}
+    volumes:
+      - ./contracts:/app/contracts
+      - ./scripts:/app/scripts
+      - ./test:/app/test
+      - hardhat_cache:/app/cache
+      - hardhat_artifacts:/app/artifacts
+    ports:
+      - "8546:8546"
+    networks:
+      - blockchain
+    depends_on:
+      - ganache
+
+  # IPFS pour le stockage des métadonnées
+  ipfs:
+    image: ipfs/go-ipfs:v0.19.0
+    container_name: lending-ipfs
+    volumes:
+      - ipfs_data:/data/ipfs
+      - ipfs_staging:/export
+    ports:
+      - "5001:5001"
+      - "8080:8080"
+    networks:
+      - storage
+
+  # The Graph pour l'indexation
+  graph-node:
+    image: graphprotocol/graph-node:v0.31.0
+    container_name: lending-graph-node
+    environment:
+      - postgres_host=postgres
+      - postgres_user=graph
+      - postgres_pass=graph
+      - postgres_db=graph
+      - ipfs_host=ipfs
+      - ethereum_host=ganache:http://ganache:8545
+      - GRAPH_LOG=info
+    ports:
+      - "8000:8000"
+      - "8001:8001"
+      - "8020:8020"
+      - "8030:8030"
+      - "8040:8040"
+    depends_on:
+      - ipfs
+      - postgres
+      - ganache
+    networks:
+      - blockchain
+      - storage
+
+  # Base de données pour The Graph
+  postgres:
+    image: postgres:14
+    container_name: lending-postgres
+    environment:
+      - POSTGRES_USER=graph
+      - POSTGRES_PASSWORD=graph
+      - POSTGRES_DB=graph
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - blockchain
+
+  # Service de déploiement automatisé
+  deployer:
+    build:
+      context: ./scripts
+      dockerfile: Dockerfile.deployer
+    container_name: lending-deployer
+    environment:
+      - NETWORK=${NETWORK:-localhost}
+      - DEPLOYER_PRIVATE_KEY=${DEPLOYER_PRIVATE_KEY}
+      - ETHERSCAN_API_KEY=${ETHERSCAN_API_KEY}
+      - INFURA_API_KEY=${INFURA_API_KEY}
+      - GAS_PRICE=${GAS_PRICE}
+      - GAS_LIMIT=${GAS_LIMIT}
+    volumes:
+      - ./scripts:/app/scripts
+      - ./deployed:/app/deployed
+      - ./artifacts:/app/artifacts
+    networks:
+      - blockchain
+    depends_on:
+      - hardhat
+      - ipfs
+
+  # Service de vérification des contrats
+  verifier:
+    build:
+      context: ./scripts
+      dockerfile: Dockerfile.verifier
+    container_name: lending-verifier
+    environment:
+      - ETHERSCAN_API_KEY=${ETHERSCAN_API_KEY}
+      - POLYGONSCAN_API_KEY=${POLYGONSCAN_API_KEY}
+      - ARBISCAN_API_KEY=${ARBISCAN_API_KEY}
+    volumes:
+      - ./contracts:/app/contracts
+      - ./deployed:/app/deployed
+    networks:
+      - blockchain
+    depends_on:
+      - deployer
+
+  # Service de monitoring des déploiements
+  deployment-monitor:
+    image: node:18-alpine
+    container_name: lending-deployment-monitor
+    working_dir: /app
+    volumes:
+      - ./monitoring/deployment:/app
+    environment:
+      - WEB3_PROVIDER=http://hardhat:8546
+      - SLACK_WEBHOOK=${SLACK_WEBHOOK}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+    command: node monitor.js
+    networks:
+      - blockchain
+      - monitoring
+    depends_on:
+      - hardhat
+      - deployer
+
+  # Service de backup des contrats
+  backup-service:
+    image: alpine:latest
+    container_name: lending-backup
+    volumes:
+      - ./contracts:/contracts:ro
+      - ./deployed:/deployed:ro
+      - backup_data:/backup
+    command: |
+      sh -c '
+      apk add --no-cache rsync &&
+      while true; do
+        rsync -av /contracts/ /backup/contracts/ &&
+        rsync -av /deployed/ /backup/deployed/ &&
+        sleep 3600
+      done
+      '
+    networks:
+      - storage
+
+  # Service de mise à jour automatique
+  auto-updater:
+    build:
+      context: ./scripts/updater
+      dockerfile: Dockerfile
+    container_name: lending-auto-updater
+    environment:
+      - UPGRADE_MANAGER_ADDRESS=${UPGRADE_MANAGER_ADDRESS}
+      - UPGRADE_MANAGER_PRIVATE_KEY=${UPGRADE_MANAGER_PRIVATE_KEY}
+      - GOVERNANCE_CONTRACT=${GOVERNANCE_CONTRACT}
+      - POLLING_INTERVAL=3600
+    volumes:
+      - ./scripts/updater:/app
+    networks:
+      - blockchain
+    depends_on:
+      - hardhat
+      - deployer
+
+networks:
+  blockchain:
+    driver: bridge
+  storage:
+    driver: bridge
+  monitoring:
+    driver: bridge
+
+volumes:
+  ganache_data:
+  hardhat_cache:
+  hardhat_artifacts:
+  ipfs_data:
+  ipfs_staging:
+  postgres_data:
+  backup_data:

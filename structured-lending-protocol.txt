@@ -1,0 +1,83 @@
+structured-lending-protocol/
+├── 📁 CONTRATS/
+│   ├── 📁 core/                         # Contrats principaux
+│   │   ├── LoanPool.sol                 # Pool de prêts
+│   │   ├── RiskEngine.sol               # Moteur de risque
+│   │   ├── BondingCurve.sol             # Courbe de liaison
+│   │   └── DynamicTranche.sol           # Tranches dynamiques
+│   │
+│   ├── 📁 insurance/                    # Module d'assurance
+│   │   ├── InsuranceModule.sol          # Assurance
+│   │   └── DecentralizedGuaranteeFund.sol # Fonds de garantie
+│   │
+│   ├── 📁 nft-market/                   # NFT et marché
+│   │   ├── LoanNFT.sol                  # NFT de prêts
+│   │   └── SecondaryMarket.sol          # Marché secondaire
+│   │
+│   ├── 📁 governance/                   # Gouvernance
+│   │   ├── GovernanceDAO.sol            # DAO de gouvernance
+│   │   └── ReputationToken.sol          # Token de réputation
+│   │
+│   ├── 📁 security-compliance/          # Sécurité et conformité
+│   │   ├── AccessController.sol         # Contrôle d'accès
+│   │   ├── KYCRegistry.sol              # KYC/AML
+│   │   ├── EmergencyExecutor.sol        # Urgence
+│   │   └── RegulatoryReporting.sol      # Reporting réglementaire
+│   │
+│   ├── 📁 infrastructure/               # Infrastructure
+│   │   ├── OracleAdapter.sol            # Adaptateur oracles
+│   │   ├── FeeDistributor.sol           # Distribution frais
+│   │   └── NotificationManager.sol      # Notifications
+│   │
+│   └── 📁 interfaces/                   # Interfaces
+│       └── IStructuredLending.sol       # Interface principale => fichiers manquant
+│
+├── 📁 DEPLOIEMENT/
+│   ├── 📄 deploy-complete.js            # Déploiement complet
+│   ├── 📄 deploy-mainnet-full.js        # Mainnet complet
+│   ├── 📄 deploy-mainnet-phase1.js      # Phase 1 Mainnet
+│   ├── 📄 deploy-testnet.js             # Testnet
+│   ├── 📄 setup-emergency-executor.js   # Configuration urgence
+│   ├── 📄 hardhat.config.js             # Configuration Hardhat
+│   ├── 📄 hardhat.config-testnet.js     # Config testnet
+│   └── 📄 .env                          # Variables environnement
+│
+├── 📁 ARCHITECTURE/
+│   ├── 📄 Architecture en Couches.mermaid
+│   ├── 📄 Architecture Finale Complète.mermaid
+│   ├── 📄 Architecture Finale Complète.svg
+│   ├── 📄 Flux Principaux.mermaid
+│   ├── 📄 Flux Principaux.svg
+│   ├── 📄 Flux d'Oracle Multi-Sources.mermaid
+│   ├── 📄 Flux d'Oracle Multi-Sources.svg
+│   ├── 📄 Hiérarchie des Rôles.mermaid
+│   ├── 📄 Hiérarchie des Rôles.svg
+│   └── 📄 Structure du Projet Recommandée.txt
+│
+├── 📁 DOCUMENTATION/
+│   ├── 📄 Spec V0.4.docx                # Spécifications
+│   ├── 📄 Evolutions_A_Implémenter.docx # Évolutions planifiées
+│   ├── 📄 CONTRATS UTILITAIRES.txt      # Contrats utilitaires
+│   ├── 📄 Déploiement Progressif.md     # Plan déploiement
+│   └── 📄 Monitoring Production.md      # Monitoring production
+│
+├── 📁 SECURITE/
+│   ├── 📄 Checklist de Sécurité Pré-Déploiement.md
+│   └── 📄 EmergencyExecutor.sol         # Contrat d'urgence
+│
+├── 📁 MONITORING/
+│   ├── 📄 docker-compose.monitoring.yml # Stack monitoring
+│   └── 📄 Monitoring Production.md      # Procédures monitoring
+│
+├── 📁 TESTS/
+│   └── 📁 Tests Exhaustifs/             # Dossier de tests
+│
+├── 📁 SCRIPTS/
+│   ├── 📄 Commandes d'Exécution.sh      # Scripts shell
+│   └── 📄 Phase 1 - Environnement de Développement.bat
+│
+├── 📁 old/                              # Anciennes versions
+│   └── ...                              # Archives
+│
+└── 📁 BACKUP/                           # Sauvegardes
+    └── ...                              # Duplicatas de sécurité

@@ -1,0 +1,75 @@
+graph TB
+    subgraph "🌐 COUCHE PRÉSENTATION"
+        WEB[Application Web]
+        MOBILE[App Mobile]
+        API[API Gateway]
+        BOTS[Bots & Intégrations]
+    end
+    
+    subgraph "🔷 COUCHE CONTRATS"
+        subgraph "🎯 Noyau Métier"
+            LP[LoanPoolV2]
+            RE[RiskEngineV2]
+            BC[BondingCurveV2]
+        end
+        
+        subgraph "🛡️ Sécurité & Conformité"
+            AC[AccessControllerV2]
+            KYC[KYCRegistryV2]
+            RR[RegulatoryReportingV2]
+        end
+        
+        subgraph "💰 Marché & Assurance"
+            SM[SecondaryMarketV2]
+            IM[InsuranceModuleV2]
+            DGF[DecentralizedGuaranteeFundV2]
+        end
+        
+        subgraph "🏛️ Gouvernance"
+            GOV[GovernanceDAOV2]
+            RT[ReputationTokenV2]
+            NM[NotificationManagerV2]
+        end
+    end
+    
+    subgraph "⚡ COUCHE INFRASTRUCTURE"
+        OA[OracleAdapter]
+        PROXY[UpgradeProxyV2]
+        EMERG[EmergencyExecutorV2]
+        FD[FeeDistributorV2]
+    end
+    
+    subgraph "🗄️ COUCHE DONNÉES"
+        IPFS[IPFS - Métadonnées]
+        THEGRAPH[The Graph - Indexation]
+        DB[(Base de données)]
+        CACHE[Redis - Cache]
+    end
+    
+    WEB --> API
+    API --> LP
+    API --> AC
+    
+    LP --> RE
+    LP --> BC
+    LP --> SM
+    
+    AC --> KYC
+    KYC --> RR
+    
+    SM --> IM
+    IM --> DGF
+    
+    GOV --> RT
+    RT --> NM
+    
+    RE --> OA
+    LP --> PROXY
+    AC --> EMERG
+    
+    LP --> FD
+    
+    LP --> IPFS
+    SM --> THEGRAPH
+    RR --> DB
+    NM --> CACHE

@@ -1,0 +1,106 @@
+graph TB
+    subgraph "🎭 RÔLES UTILISATEURS"
+        B[Emprunteur]
+        L[Prêteur]
+        I[Assureur]
+        A[Administrateur]
+        Au[Auditeur]
+        R[Régulateur]
+    end
+
+    subgraph "💼 FONCTIONS BUSINESS"
+        subgraph "📊 Emprunteur"
+            B1[Demande de prêt]
+            B2[Fournir collatéral]
+            B3[Suivi remboursement]
+            B4[Titrisation prêt]
+        end
+        
+        subgraph "💰 Prêteur"
+            L1[Dépôt capital]
+            L2[Choix tranche risque]
+            L3[Suivi rendements]
+            L4[Marché secondaire]
+        end
+        
+        subgraph "🛡️ Assureur"
+            I1[Fournir capital assurance]
+            I2[Évaluation risques]
+            I3[Gestion sinistres]
+            I4[Réassurance]
+        end
+        
+        subgraph "⚙️ Administrateur"
+            A1[Configuration système]
+            A2[Gestion incidents]
+            A3[Monitoring performance]
+            A4[Gouvernance]
+        end
+    end
+
+    subgraph "🔧 FONCTIONS TECHNIQUES"
+        subgraph "📈 Monitoring"
+            M1[Métriques temps réel]
+            M2[Alertes automatiques]
+            M3[Dashboards]
+            M4[Rapports performance]
+        end
+        
+        subgraph "📋 Reporting"
+            R1[Rapports réglementaires]
+            R2[Audit trail]
+            R3[Analytics]
+            R4[Comptabilité]
+        end
+        
+        subgraph "📢 Communication"
+            C1[Notifications]
+            C2[API webhooks]
+            C3[Intégrations externes]
+            C4[Support multi-canaux]
+        end
+        
+        subgraph "🔐 Contrôle"
+            CT1[Contrôle d'accès]
+            CT2[KYC/AML]
+            CT3[Limites de risque]
+            CT4[Compliance]
+        end
+        
+        subgraph "🛡️ Sécurité"
+            S1[Multi-signature]
+            S2[Audits sécurité]
+            S3[Emergency procedures]
+            S4[Protection contre les attaques]
+        end
+    end
+
+    B --> B1
+    B --> B2
+    B --> B3
+    B --> B4
+    
+    L --> L1
+    L --> L2
+    L --> L3
+    L --> L4
+    
+    I --> I1
+    I --> I2
+    I --> I3
+    I --> I4
+    
+    A --> A1
+    A --> A2
+    A --> A3
+    A --> A4
+    
+    A --> M1
+    A --> R1
+    A --> CT1
+    
+    Au --> R2
+    Au --> CT3
+    
+    R --> R1
+    R --> CT4

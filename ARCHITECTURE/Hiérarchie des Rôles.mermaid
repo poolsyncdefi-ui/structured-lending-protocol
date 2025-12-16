@@ -1,0 +1,21 @@
+graph LR
+    subgraph "Niveau 1: Administration"
+        OWNER[Owner]<-->ADMIN[Administrateurs]
+        ADMIN<-->EMERGENCY[Emergency Executor]
+    end
+    
+    subgraph "Niveau 2: Opérationnel"
+        RISK_MGR[Risk Managers]
+        CLAIM_ADJ[Claim Adjusters]
+        PAUSER[Pausers]
+    end
+    
+    subgraph "Niveau 3: Utilisateurs"
+        BORROWER[Borrowers]
+        LENDER[Lenders]
+        INSURED[Insured Users]
+    end
+    
+    OWNER -->|configure| RISK_MGR
+    EMERGENCY -->|pause/unpause| PAUSER
+    PAUSER -->|emergency stop| BORROWER & LENDER

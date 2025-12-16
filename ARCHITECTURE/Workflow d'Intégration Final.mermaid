@@ -1,0 +1,38 @@
+sequenceDiagram
+    participant U as Utilisateur
+    participant KYC as KYCRegistry
+    participant LP as LoanPool
+    participant LNFT as LoanNFT
+    participant BC as BondingCurve
+    participant SM as SecondaryMarket
+    participant DGF as DGF
+    participant DAO as GovernanceDAO
+    
+    Note over U: 1. Inscription KYC
+    U->>KYC: submitKYCRequest()
+    KYC-->>U: Verified
+    
+    Note over U: 2. Demande de prêt
+    U->>LP: createLoan()
+    LP->>BC: calculateTranchePrices()
+    BC-->>LP: Prices
+    LP-->>U: Loan created
+    
+    Note over U: 3. Investissement
+    U->>LP: invest()
+    LP->>LNFT: mint()
+    LNFT-->>U: NFT Position
+    
+    Note over U: 4. Trading secondaire
+    U->>SM: listNFT()
+    U->>SM: buyNFT()
+    SM->>LNFT: transfer()
+    
+    Note over U: 5. Reclassement dynamique
+    LP->>LNFT: updateTranche()
+    LNFT-->>U: Metadata updated
+    
+    Note over U: 6. Gouvernance
+    U->>DAO: stakeTokens()
+    U->>DAO: createProposal()
+    DAO->>LP: executeChanges()

@@ -1,0 +1,48 @@
+graph LR
+    subgraph "📊 SERVICES BUSINESS"
+        SB1[Création de prêts]
+        SB2[Gestion des risques]
+        SB3[Assurance]
+        SB4[Marché secondaire]
+        SB5[Gouvernance]
+        SB6[Conformité]
+    end
+
+    subgraph "⚙️ CONTRATS INTELLIGENTS"
+        C1[LoanPoolV2]
+        C2[RiskEngineV2]
+        C3[InsuranceModuleV2]
+        C4[SecondaryMarketV2]
+        C5[GovernanceDAOV2]
+        C6[RegulatoryReportingV2]
+    end
+
+    subgraph "🎯 FONCTIONNALITÉS TECHNIQUES"
+        FT1[Scoring risque]
+        FT2[Calcul taux]
+        FT3[Couverture assurance]
+        FT4[Liquidité NFT]
+        FT5[Vote réputation]
+        FT6[Reporting auto]
+    end
+
+    SB1 --> C1
+    SB2 --> C2
+    SB3 --> C3
+    SB4 --> C4
+    SB5 --> C5
+    SB6 --> C6
+    
+    C1 --> FT2
+    C2 --> FT1
+    C3 --> FT3
+    C4 --> FT4
+    C5 --> FT5
+    C6 --> FT6
+    
+    FT1 --> SB1
+    FT2 --> SB1
+    FT3 --> SB3
+    FT4 --> SB4
+    FT5 --> SB5
+    FT6 --> SB6

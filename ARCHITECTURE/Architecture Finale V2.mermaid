@@ -1,0 +1,71 @@
+graph TB
+    subgraph "Interface Utilisateur"
+        DAPP[DApp Frontend]
+        MOBILE[Mobile App]
+        API[API Gateway]
+    end
+    
+    subgraph "Couche Contrats Intelligents V2"
+        subgraph "Noyau Principal"
+            LPV2[LoanPool V2]
+            REV2[RiskEngine V2]
+            BCV2[BondingCurve V2]
+            IMV2[InsuranceModule V2]
+            LNFTV2[LoanNFT V2]
+        end
+        
+        subgraph "Marché & Liquidité"
+            SMV2[SecondaryMarket V2]
+            DT[DynamicTranche]
+            FDV2[FeeDistributor V2]
+        end
+        
+        subgraph "Gouvernance & Réputation"
+            GOVV2[GovernanceDAO V2]
+            RTV2[ReputationToken V2]
+        end
+        
+        subgraph "Sécurité & Stabilité"
+            DGFV2[DecentralizedGuaranteeFund V2]
+            AC[AccessController]
+            KYC[KYCRegistry]
+        end
+        
+        subgraph "Notifications & Monitoring"
+            NMV2[NotificationManager V2]
+            RR[RegulatoryReporting]
+        end
+    end
+    
+    subgraph "Infrastructure & Oracles"
+        OA[OracleAdapter]
+        CHAINLINK[Chainlink Oracles]
+        IPFS[IPFS Storage]
+    end
+    
+    DAPP --> LPV2
+    MOBILE --> API
+    API --> LPV2
+    
+    LPV2 --> REV2
+    LPV2 --> BCV2
+    LPV2 --> IMV2
+    LPV2 --> LNFTV2
+    
+    LNFTV2 --> SMV2
+    SMV2 --> DT
+    DT --> FDV2
+    
+    LPV2 --> GOVV2
+    GOVV2 --> RTV2
+    
+    LPV2 --> DGFV2
+    DGFV2 --> AC
+    AC --> KYC
+    
+    LPV2 --> NMV2
+    NMV2 --> RR
+    
+    REV2 --> OA
+    OA --> CHAINLINK
+    LNFTV2 --> IPFS

@@ -1,0 +1,60 @@
+graph TB
+    subgraph "Couche Présentation"
+        DAPP[DApp Interface]
+        BOT[Bots/API]
+    end
+    
+    subgraph "Couche Contrats Intelligents"
+        subgraph "Noyau Principal"
+            LP[LoanPool V2]
+            BC[BondingCurve V2]
+            RT[RiskEngine V2]
+            IM[InsuranceModule V2]
+            LNFT[LoanNFT V2]
+        end
+        
+        subgraph "Marché & Liquidité"
+            SM[SecondaryMarket V2]
+            DT[DynamicTranche]
+            FD[FeeDistributor]
+        end
+        
+        subgraph "Sécurité & Conformité"
+            AC[AccessController]
+            KYC[KYCRegistry]
+            RR[RegulatoryReporting]
+            NM[NotificationManager]
+        end
+        
+        subgraph "Stabilité du Système"
+            DGF[DecentralizedGuaranteeFund]
+            EE[EmergencyExecutor]
+        end
+        
+        subgraph "Gouvernance"
+            GOV[GovernanceDAO]
+            REP[ReputationToken]
+        end
+    end
+    
+    subgraph "Couche Infrastructure"
+        OA[OracleAdapter]
+        MON[Monitoring]
+        AUDIT[Audit Tools]
+    end
+    
+    DAPP --> LP
+    BOT --> OA
+    OA --> RT
+    LP --> BC
+    LP --> IM
+    LP --> LNFT
+    LNFT --> SM
+    SM --> DT
+    DT --> FD
+    AC --> KYC
+    KYC --> RR
+    RR --> NM
+    DGF --> EE
+    GOV --> REP
+    MON --> AUDIT

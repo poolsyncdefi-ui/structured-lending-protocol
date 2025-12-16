@@ -1,0 +1,32 @@
+# Fichiers sensibles - NE JAMAIS VERSIONNER
+.env
+*.key
+*.pem
+*.secret
+credentials.json
+firebase-config.json
+
+# Dossiers de dépendances et builds
+node_modules/
+build/
+artifacts/
+cache/
+coverage/
+
+# Environnements et éditeurs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Système et logs
+Thumbs.db
+.DS_Store
+*.log
+
+# Dossiers de sauvegarde et archives locales
+BACKUP/
+old/
+
+# Fichiers de traitement de texte temporaires
+~$*.docx

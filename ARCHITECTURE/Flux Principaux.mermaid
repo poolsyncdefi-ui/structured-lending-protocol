@@ -1,0 +1,33 @@
+sequenceDiagram
+    participant B as Borrower
+    participant L as LoanPool
+    participant R as RiskEngine
+    participant N as LoanNFT
+    
+    B->>L: createLoan(terms, collateral)
+    L->>R: validateLoan(terms)
+    R-->>L: approval + riskScore
+    L->>L: lockCollateral()
+    L->>N: mintNFT(borrower, loanId)
+    L-->>B: loanId + NFT
+    
+    Note over B,L: Funding Phase
+    par Funders
+        F->>L: fundLoan(loanId, amount)
+        L->>L: updateFunding()
+    and Borrower
+        alt Full Funding
+            L->>B: releaseFunds()
+            L->>L: activateLoan()
+        end
+    end
+    
+    Note over B,L: Repayment Phase
+    B->>L: repayLoan(loanId, amount)
+    L->>L: updateRepayment()
+    L->>B: releaseCollateral(proportion)
+    
+    alt Default Scenario
+        L->>L: liquidateLoan(loanId)
+        L->>GuaranteeFund: transferCollateral()
+    end

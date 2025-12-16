@@ -1,0 +1,32 @@
+graph TD
+    subgraph "Sources de Données"
+        CHAINLINK[Chainlink Feeds]
+        UNISWAP[Uniswap V3 TWAP]
+        BINANCE[Binance API]
+        COINGECKO[CoinGecko]
+    end
+    
+    subgraph "Oracle Adapter"
+        OA[Oracle Aggregator]
+        VALIDATOR[Data Validator]
+        FALLBACK[Fallback System]
+    end
+    
+    subgraph "Consommateurs"
+        RISK[Risk Engine]
+        LIQUIDATION[Liquidation Module]
+        PRICING[Pricing Engine]
+    end
+    
+    CHAINLINK --> OA
+    UNISWAP --> OA
+    BINANCE --> VALIDATOR
+    COINGECKO --> VALIDATOR
+    
+    OA --> VALIDATOR
+    VALIDATOR -->|Primary| RISK
+    VALIDATOR -->|Secondary| FALLBACK
+    FALLBACK --> LIQUIDATION
+    OA --> PRICING
+    
+    style VALIDATOR fill:#f96

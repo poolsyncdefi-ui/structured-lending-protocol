@@ -1,0 +1,48 @@
+graph TB
+    subgraph "Couche Sécurité V2"
+        AC[AccessControllerV2]
+        
+        subgraph "Contrôle d'Accès"
+            AC --> RM[Role Management]
+            AC --> CM[Contract Registry]
+            AC --> AL[Audit Logging]
+        end
+        
+        subgraph "Conformité"
+            KYC[KYCRegistryV2]
+            KYC --> SC[Sanction Checking]
+            KYC --> PC[PEP Screening]
+            KYC --> RC[Risk Scoring]
+        end
+        
+        subgraph "Urgence"
+            EE[EmergencyExecutorV2]
+            EE --> EM[Emergency Multi-sig]
+            EE --> FA[Freeze Accounts]
+            EE --> PS[Pause System]
+        end
+        
+        subgraph "Intégration"
+            AC --> KYC
+            AC --> EE
+            KYC --> EE
+        end
+    end
+    
+    subgraph "Contrats Protégés"
+        LP[LoanPool V2]
+        SM[SecondaryMarket V2]
+        GOV[GovernanceDAO V2]
+    end
+    
+    AC --> LP
+    AC --> SM
+    AC --> GOV
+    
+    KYC --> LP
+    EE --> LP
+    EE --> SM
+    
+    style AC fill:#e1f5fe
+    style KYC fill:#f3e5f5
+    style EE fill:#ffebee
