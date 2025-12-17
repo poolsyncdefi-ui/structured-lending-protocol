@@ -1,0 +1,24 @@
+flowchart LR
+    subgraph PrimaryLayer["Couche Primaire<br/>Pool d'Assurance A"]
+        A1[Capital Assureurs]
+        A2[Fonds Staké]
+    end
+    
+    subgraph ReinsuranceLayer["Couche de Réassurance<br/>Pools Partenaires B & C"]
+        B[Pool B]
+        C[Pool C]
+    end
+    
+    S[💥 Sinistre sur un Prêt] --> A1
+    A1 -- "Couvert (70%)" --> Done1[✅]
+    
+    A1 -- "Dépassement" --> A2
+    A2 -- "Couvert (20%)" --> Done2[✅]
+    
+    A2 -- "Dépassement" --> B
+    B -- "Couvert (5%)" --> Done3[✅]
+    
+    B -- "Dépassement" --> C
+    C -- "Couvert (5%)" --> Done4[✅]
+    
+    C -- "Risque Résiduel" --> Extreme[🌪️ Risque Catastrophique<br/>Non Couvert]

@@ -1,0 +1,26 @@
+flowchart TD
+    Lender[Prêteur] -- "Investit du Capital" --> LoanPool
+    Borrower[Emprunteur] -- "Rembourse Capital + Intérêts" --> LoanPool
+    
+    LoanPool -- "1. Partage les Intérêts" --> Distribution
+    LoanPool -- "2. En cas de Défaut<br/>Déclenche Réclamation" --> Claim
+    
+    subgraph Distribution["Distribution des Intérêts (Si succès)"]
+        D1[Frais de Protocole]
+        D2[Prêteurs]
+        D3[Prime d'Assurance]
+    end
+    
+    subgraph Claim["Paiement du Sinistre (Si défaut)"]
+        direction LR
+        C1[Capital Assurance]
+        C2[Fonds de Garantie Staké]
+        C3[Réassurance]
+        C4[Assurance Prêt Garanti]
+    end
+    
+    D3 --> InsurancePool
+    InsurancePool --> Claim
+    
+    Claim -- "Indemnise" --> Lender
+    Distribution --> Lender

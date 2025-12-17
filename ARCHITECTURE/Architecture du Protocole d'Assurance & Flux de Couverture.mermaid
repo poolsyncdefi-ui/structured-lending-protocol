@@ -1,0 +1,21 @@
+flowchart TD
+    subgraph Assurance["Protocole d'Assurance - Structure"]
+        A[InsurancePool<br/>Pool principal] --> B[DecentralizedGuaranteeFund<br/>Fonds de garantie staké];
+        A --> C[ClaimAssessor<br/>Évaluation des sinistres];
+        A -.-> D[📜 Assurance Optionnelle<br/>Business Continuity +1.5%];
+        A -.-> E[🛡️ Assurance Optionnelle<br/>Prêt Garanti +0.8%/an];
+    end
+
+    subgraph Prêt["Prêt à Couvrir (LoanPool)"]
+        P[LoanPool<br/>État: 'Actif']
+    end
+
+    Prêt -- "1. Demande de couverture" --> Assurance
+    Prêt -- "2. Paiement des primes" --> Assurance
+    
+    Prêt -- "3. Passe à l'état 'Défaut'" --> C
+    C -- "4. Évaluation & Validation" --> F{💸 Ordre de Paiement};
+    
+    F -- "Première ligne" --> A
+    F -- "Si nécessaire" --> B
+    F -- "Option activée" --> E

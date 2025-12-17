@@ -1,0 +1,23 @@
+flowchart TD
+    subgraph Ecosystem["Écosystème PoolSync"]
+        direction LR
+        subgraph Protocole_Prêt["🌱 Pilier - Protocole de Prêt"]
+            LOP[LoanPool]
+            RSE[RiskEngine<br/>Taux Dynamique]
+            CFL[CriteriaFilter]
+            SOM[SpecialOfferManager]
+        end
+
+        subgraph Protocole_Assurance["🛡️ Pilier - Protocole d'Assurance"]
+            ISP[InsurancePool]
+            DGF[DecentralizedGuaranteeFund<br/>Fonds avec Staking]
+            CLA[ClaimAssessor]
+        end
+
+        Protocole_Prêt -- "Demande de<br/>couverture" --> Protocole_Assurance
+        Protocole_Assurance -- "Paiement de sinistre<br/>en cas de défaut" --> Protocole_Prêt
+    end
+
+    U1[Utilisateur<br/>(Emprunteur)] -->|1. Crée une demande| Protocole_Prêt
+    U2[Utilisateur<br/>(Prêteur)] -->|2. Finance & Filtre| Protocole_Prêt
+    U3[Utilisateur<br/>(Assureur)] -->|3. Capitalise & Stak| Protocole_Assurance

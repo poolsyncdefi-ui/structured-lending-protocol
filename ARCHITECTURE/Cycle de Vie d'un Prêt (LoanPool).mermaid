@@ -1,0 +1,21 @@
+flowchart TD
+    A[📝 Emprunteur<br/>Crée le Pool] --> B{⚙️ RiskEngine<br/>Validation & Score};
+    B --> C[📊 Pool Actif<br/>avec Taux Dynamique];
+    
+    C --> D{🔄 Processus de Financement};
+    D -- "Via CriteriaFilter" --> E[👁️ Prêteurs découvrent<br/>le pool selon leurs préférences];
+    E --> F[💰 Investissement<br/>Achat de jetons];
+    F --> G{Taux et Offres Dynamiques};
+    G -- "SpecialOfferManager" --> H[🎯 Bonus appliqué<br/>si offre spéciale];
+    G -- "Calcul en temps réel" --> I[📈 Taux ajusté selon<br/>attrait & durée];
+    
+    H --> J;
+    I --> J{Cible de financement<br/>atteinte ?};
+    
+    J -- "✅ OUI" --> K[🚀 Prêt Déclenché<br/>Fonds versés à l'emprunteur];
+    J -- "❌ NON" --> L[💸 Échec<br/>Fonds rendus aux prêteurs];
+    
+    K --> M[🔄 Phase de Remboursement];
+    M --> N{📅 Échéance atteinte ?};
+    N -- "✅ Remboursé" --> O[🏁 Prêt Réussi<br/>Intérêts distribués];
+    N -- "❌ Défaut" --> P[🚨 Déclenchement Assurance<br/>& Processus de Recouvrement];
