@@ -1,362 +1,264 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.19;
+pragma solidity ^0.8.20;
 
-import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import "./AccessController.sol";
+import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
 
-contract DynamicTranche {
-    // Structure de tranche
+/**
+ * @title DynamicTranche - Gestion dynamique des tranches de risque
+ * @notice Crée et gère des tranches avec différents niveaux de risque/rendement
+ */
+contract DynamicTranche is ERC20, Ownable {
+    
+    enum TrancheType {
+        SENIOR,     // Risque faible, rendement faible
+        MEZZANINE,  // Risque moyen, rendement moyen
+        JUNIOR      // Risque élevé, rendement élevé
+    }
+    
     struct Tranche {
-        uint256 id;
+        TrancheType trancheType;
         string name;
-        uint256 riskLevel; // 0-1000
-        uint256 targetAllocation;
-        uint256 currentAllocation;
-        uint256 interestRateRangeMin;
-        uint256 interestRateRangeMax;
-        uint256 performanceFee;
-        uint256 defaultRate;
-        uint256 totalProfits;
-        uint256 totalLosses;
+        uint256 targetAllocation;   // Allocation cible en %
+        uint256 currentAllocation;  // Allocation actuelle
+        uint256 minRiskScore;       // Score risque minimum
+        uint256 maxRiskScore;       // Score risque maximum
+        uint256 yieldMultiplier;    // Multiplicateur de rendement
+        uint256 lossAbsorption;     // % d'absorption des pertes
+        address trancheToken;       // Token de la tranche
         bool isActive;
     }
     
-    // Structures pour la répartition
-    struct InvestorAllocation {
-        address investor;
-        uint256 trancheId;
-        uint256 amount;
-        uint256 sharePercentage;
-    }
+    // Tranches disponibles
+    mapping(uint256 => Tranche) public tranches;
+    uint256 public trancheCount;
     
-    // Données des tranches
-    Tranche[] public tranches;
-    mapping(uint256 => InvestorAllocation[]) public trancheInvestors;
-    mapping(address => uint256[]) public investorTranches;
-    
-    // Paramètres
-    uint256 public totalTrancheAllocation;
-    uint256 public rebalancingThreshold = 10; // 10%
-    uint256 public lastRebalancing;
-    
-    AccessController public accessController;
+    // Pool associé
+    uint256 public poolId;
+    address public loanPool;
     
     // Événements
-    event TrancheCreated(
-        uint256 indexed trancheId,
-        string name,
-        uint256 riskLevel,
-        uint256 targetAllocation
-    );
+    event TrancheCreated(uint256 indexed trancheId, TrancheType trancheType, string name);
+    event InvestmentAllocated(uint256 indexed trancheId, uint256 amount);
+    event ReturnsDistributed(uint256 indexed trancheId, uint256 amount);
+    event LossesAbsorbed(uint256 indexed trancheId, uint256 amount);
     
-    event AllocationAdjusted(
-        uint256 indexed trancheId,
-        uint256 oldAllocation,
-        uint256 newAllocation,
-        uint256 timestamp
-    );
-    
-    event ProfitDistributed(
-        uint256 indexed trancheId,
-        uint256 profitAmount,
-        uint256 feeAmount,
-        uint256 timestamp
-    );
-    
-    event LossDistributed(
-        uint256 indexed trancheId,
-        uint256 lossAmount,
-        uint256 timestamp
-    );
-    
-    constructor(address _accessController) {
-        accessController = AccessController(_accessController);
+    constructor(
+        uint256 _poolId,
+        address _loanPool,
+        string memory name,
+        string memory symbol
+    ) ERC20(name, symbol) {
+        poolId = _poolId;
+        loanPool = _loanPool;
         
-        // Initialisation des tranches par défaut
-        _createInitialTranches();
+        // Création automatique des tranches par défaut
+        _createDefaultTranches();
     }
     
-    // Création des tranches initiales
-    function _createInitialTranches() private {
-        // Tranche Senior (faible risque)
-        tranches.push(Tranche({
-            id: 0,
-            name: "Senior",
-            riskLevel: 200,
-            targetAllocation: 4000, // 40%
-            currentAllocation: 0,
-            interestRateRangeMin: 300, // 3%
-            interestRateRangeMax: 700, // 7%
-            performanceFee: 1000, // 10%
-            defaultRate: 0,
-            totalProfits: 0,
-            totalLosses: 0,
-            isActive: true
-        }));
-        
-        // Tranche Mezzanine (risque moyen)
-        tranches.push(Tranche({
-            id: 1,
-            name: "Mezzanine",
-            riskLevel: 500,
-            targetAllocation: 3000, // 30%
-            currentAllocation: 0,
-            interestRateRangeMin: 700, // 7%
-            interestRateRangeMax: 1200, // 12%
-            performanceFee: 1500, // 15%
-            defaultRate: 0,
-            totalProfits: 0,
-            totalLosses: 0,
-            isActive: true
-        }));
-        
-        // Tranche Junior (haut risque)
-        tranches.push(Tranche({
-            id: 2,
-            name: "Junior",
-            riskLevel: 800,
-            targetAllocation: 2000, // 20%
-            currentAllocation: 0,
-            interestRateRangeMin: 1200, // 12%
-            interestRateRangeMax: 2000, // 20%
-            performanceFee: 2000, // 20%
-            defaultRate: 0,
-            totalProfits: 0,
-            totalLosses: 0,
-            isActive: true
-        }));
-        
-        // Tranche Equity (très haut risque)
-        tranches.push(Tranche({
-            id: 3,
-            name: "Equity",
-            riskLevel: 950,
-            targetAllocation: 1000, // 10%
-            currentAllocation: 0,
-            interestRateRangeMin: 2000, // 20%
-            interestRateRangeMax: 3500, // 35%
-            performanceFee: 2500, // 25%
-            defaultRate: 0,
-            totalProfits: 0,
-            totalLosses: 0,
-            isActive: true
-        }));
-    }
-    
-    // Ajustement dynamique de l'allocation
-    function adjustTrancheAllocation(
-        uint256 trancheId,
-        uint256 loanAmount,
-        uint256 riskScore
-    ) external returns (uint256) {
-        require(trancheId < tranches.length, "Invalid tranche");
-        require(tranches[trancheId].isActive, "Tranche inactive");
-        
-        Tranche storage tranche = tranches[trancheId];
-        
-        // Vérifier si la tranche correspond au risque
-        if (riskScore < tranche.riskLevel - 100 || riskScore > tranche.riskLevel + 100) {
-            // Trouver une tranche plus appropriée
-            trancheId = _findBestTranche(riskScore);
-            tranche = tranches[trancheId];
-        }
-        
-        // Mettre à jour l'allocation
-        uint256 oldAllocation = tranche.currentAllocation;
-        tranche.currentAllocation += loanAmount;
-        totalTrancheAllocation += loanAmount;
-        
-        // Vérifier le rééquilibrage
-        _checkRebalancing();
-        
-        emit AllocationAdjusted(
-            trancheId,
-            oldAllocation,
-            tranche.currentAllocation,
-            block.timestamp
+    /**
+     * @notice Crée les tranches par défaut
+     */
+    function _createDefaultTranches() internal {
+        // Tranche Senior (60%)
+        _createTranche(
+            TrancheType.SENIOR,
+            "Senior Tranche",
+            6000,   // 60%
+            1,      // Risque 1-3
+            3,
+            80,     // 0.8x rendement
+            10      // 10% absorption pertes
         );
         
-        return trancheId;
+        // Tranche Mezzanine (30%)
+        _createTranche(
+            TrancheType.MEZZANINE,
+            "Mezzanine Tranche",
+            3000,   // 30%
+            4,      // Risque 4-6
+            6,
+            120,    // 1.2x rendement
+            30      // 30% absorption pertes
+        );
+        
+        // Tranche Junior (10%)
+        _createTranche(
+            TrancheType.JUNIOR,
+            "Junior Tranche",
+            1000,   // 10%
+            7,      // Risque 7-10
+            10,
+            200,    // 2.0x rendement
+            60      // 60% absorption pertes
+        );
     }
     
-    // Distribution des profits
-    function distributeProfit(
-        uint256 trancheId,
-        uint256 principal,
-        uint256 profit
-    ) external {
-        require(trancheId < tranches.length, "Invalid tranche");
+    /**
+     * @notice Crée une nouvelle tranche
+     */
+    function _createTranche(
+        TrancheType trancheType,
+        string memory name,
+        uint256 targetAllocation,
+        uint256 minRiskScore,
+        uint256 maxRiskScore,
+        uint256 yieldMultiplier,
+        uint256 lossAbsorption
+    ) internal {
+        uint256 trancheId = trancheCount++;
         
-        Tranche storage tranche = tranches[trancheId];
+        // Création du token de tranche
+        string memory tokenSymbol = string(abi.encodePacked("TRANCHE", Strings.toString(trancheId)));
+        address trancheToken = address(new TrancheToken(name, tokenSymbol));
         
-        // Calcul des frais de performance
-        uint256 feeAmount = (profit * tranche.performanceFee) / 10000;
-        uint256 netProfit = profit - feeAmount;
+        tranches[trancheId] = Tranche({
+            trancheType: trancheType,
+            name: name,
+            targetAllocation: targetAllocation,
+            currentAllocation: 0,
+            minRiskScore: minRiskScore,
+            maxRiskScore: maxRiskScore,
+            yieldMultiplier: yieldMultiplier,
+            lossAbsorption: lossAbsorption,
+            trancheToken: trancheToken,
+            isActive: true
+        });
         
-        // Mise à jour des totaux
-        tranche.totalProfits += netProfit;
-        
-        // Distribution aux investisseurs proportionnellement
-        _distributeToInvestors(trancheId, principal, netProfit, false);
-        
-        emit ProfitDistributed(trancheId, profit, feeAmount, block.timestamp);
+        emit TrancheCreated(trancheId, trancheType, name);
     }
     
-    // Distribution des pertes
-    function distributeLoss(uint256 trancheId, uint256 lossAmount) external {
-        require(trancheId < tranches.length, "Invalid tranche");
+    /**
+     * @notice Alloue un investissement aux tranches
+     */
+    function allocateInvestment(uint256 amount, uint256 riskScore) external onlyOwner returns (uint256[] memory) {
+        require(amount > 0, "Amount must be positive");
         
-        Tranche storage tranche = tranches[trancheId];
+        uint256[] memory allocations = new uint256[](trancheCount);
+        uint256 remaining = amount;
         
-        // Mise à jour du taux de défaut
-        tranche.totalLosses += lossAmount;
-        tranche.defaultRate = (tranche.totalLosses * 10000) / 
-            (tranche.totalProfits + tranche.totalLosses + 1);
-        
-        // Répartition des pertes
-        _distributeToInvestors(trancheId, 0, lossAmount, true);
-        
-        // Ajustement du risque de la tranche
-        _adjustTrancheRisk(trancheId);
-        
-        emit LossDistributed(trancheId, lossAmount, block.timestamp);
-    }
-    
-    // Fonctions internes
-    function _findBestTranche(uint256 riskScore) private view returns (uint256) {
-        uint256 bestTrancheId = 0;
-        uint256 smallestDiff = type(uint256).max;
-        
-        for (uint256 i = 0; i < tranches.length; i++) {
+        // Allocation basée sur les allocations cibles et le risque
+        for (uint256 i = 0; i < trancheCount; i++) {
             if (!tranches[i].isActive) continue;
             
-            uint256 diff = riskScore > tranches[i].riskLevel ? 
-                riskScore - tranches[i].riskLevel : 
-                tranches[i].riskLevel - riskScore;
-            
-            if (diff < smallestDiff) {
-                smallestDiff = diff;
-                bestTrancheId = i;
+            // Vérifier si la tranche accepte ce niveau de risque
+            if (riskScore >= tranches[i].minRiskScore && riskScore <= tranches[i].maxRiskScore) {
+                uint256 allocation = amount * tranches[i].targetAllocation / 10000;
+                
+                // Ajustement dynamique basé sur l'allocation actuelle
+                if (tranches[i].currentAllocation > tranches[i].targetAllocation * 110 / 100) {
+                    // Sur-allocation, réduire
+                    allocation = allocation * 80 / 100;
+                }
+                
+                allocations[i] = allocation;
+                tranches[i].currentAllocation += allocation;
+                remaining -= allocation;
+                
+                emit InvestmentAllocated(i, allocation);
             }
         }
         
-        return bestTrancheId;
-    }
-    
-    function _checkRebalancing() private {
-        uint256 timeSinceRebalancing = block.timestamp - lastRebalancing;
-        
-        if (timeSinceRebalancing >= 7 days) {
-            _rebalanceTranches();
-            lastRebalancing = block.timestamp;
-        }
-    }
-    
-    function _rebalanceTranches() private {
-        for (uint256 i = 0; i < tranches.length; i++) {
-            Tranche storage tranche = tranches[i];
-            
-            uint256 currentPercentage = (tranche.currentAllocation * 10000) / 
-                (totalTrancheAllocation + 1);
-            
-            if (currentPercentage > tranche.targetAllocation + rebalancingThreshold * 100 ||
-                currentPercentage < tranche.targetAllocation - rebalancingThreshold * 100) {
-                
-                // Ajustement nécessaire
-                uint256 targetAmount = (totalTrancheAllocation * tranche.targetAllocation) / 10000;
-                
-                if (tranche.currentAllocation > targetAmount) {
-                    // Déplacer l'excédent vers d'autres tranches
-                    uint256 excess = tranche.currentAllocation - targetAmount;
-                    _redistributeExcess(i, excess);
-                } else {
-                    // Récupérer des fonds d'autres tranches
-                    uint256 deficit = targetAmount - tranche.currentAllocation;
-                    _coverDeficit(i, deficit);
+        // Redistribuer le reste
+        if (remaining > 0) {
+            for (uint256 i = 0; i < trancheCount && remaining > 0; i++) {
+                if (allocations[i] > 0) {
+                    uint256 extra = remaining * allocations[i] / amount;
+                    allocations[i] += extra;
+                    tranches[i].currentAllocation += extra;
+                    remaining -= extra;
                 }
             }
         }
+        
+        return allocations;
     }
     
-    function _distributeToInvestors(
-        uint256 trancheId,
-        uint256 principal,
-        uint256 amount,
-        bool isLoss
-    ) private {
-        InvestorAllocation[] storage investors = trancheInvestors[trancheId];
+    /**
+     * @notice Distribue les rendements aux tranches
+     */
+    function distributeReturns(uint256 totalReturns) external onlyOwner {
+        require(totalReturns > 0, "No returns to distribute");
         
-        for (uint256 i = 0; i < investors.length; i++) {
-            InvestorAllocation storage allocation = investors[i];
+        for (uint256 i = 0; i < trancheCount; i++) {
+            if (!tranches[i].isActive || tranches[i].currentAllocation == 0) continue;
             
-            uint256 share = (amount * allocation.sharePercentage) / 10000;
+            // Calcul de la part de la tranche
+            uint256 trancheShare = totalReturns * tranches[i].currentAllocation / 10000;
             
-            if (isLoss) {
-                // Réduire l'allocation de l'investisseur
-                allocation.amount = allocation.amount > share ? 
-                    allocation.amount - share : 0;
-            } else {
-                // Ajouter le profit (le principal est déjà dans allocation.amount)
-                allocation.amount += share;
+            // Application du multiplicateur de rendement
+            uint256 adjustedReturns = trancheShare * tranches[i].yieldMultiplier / 100;
+            
+            // Distribution aux détenteurs de tokens
+            IERC20(tranches[i].trancheToken).transfer(msg.sender, adjustedReturns);
+            
+            emit ReturnsDistributed(i, adjustedReturns);
+        }
+    }
+    
+    /**
+     * @notice Absorbe les pertes selon l'ordre des tranches
+     */
+    function absorbLosses(uint256 totalLosses) external onlyOwner returns (uint256 absorbed) {
+        require(totalLosses > 0, "No losses to absorb");
+        
+        uint256 remainingLosses = totalLosses;
+        
+        // Absorption dans l'ordre inverse (Junior d'abord)
+        for (uint256 i = trancheCount; i > 0; i--) {
+            uint256 trancheId = i - 1;
+            Tranche storage tranche = tranches[trancheId];
+            
+            if (!tranche.isActive || tranche.currentAllocation == 0) continue;
+            
+            // Calcul de la capacité d'absorption
+            uint256 absorptionCapacity = tranche.currentAllocation * tranche.lossAbsorption / 100;
+            uint256 toAbsorb = remainingLosses < absorptionCapacity ? remainingLosses : absorptionCapacity;
+            
+            if (toAbsorb > 0) {
+                tranche.currentAllocation -= toAbsorb;
+                remainingLosses -= toAbsorb;
+                absorbed += toAbsorb;
+                
+                // Burn des tokens proportionnellement
+                uint256 burnAmount = toAbsorb * IERC20(tranche.trancheToken).totalSupply() / tranche.currentAllocation;
+                IERC20(tranche.trancheToken).transferFrom(msg.sender, address(this), burnAmount);
+                
+                emit LossesAbsorbed(trancheId, toAbsorb);
             }
+            
+            if (remainingLosses == 0) break;
         }
+        
+        return absorbed;
     }
     
-    function _adjustTrancheRisk(uint256 trancheId) private {
+    /**
+     * @notice Récupère les détails de toutes les tranches
+     */
+    function getAllTranches() external view returns (Tranche[] memory) {
+        Tranche[] memory result = new Tranche[](trancheCount);
+        
+        for (uint256 i = 0; i < trancheCount; i++) {
+            result[i] = tranches[i];
+        }
+        
+        return result;
+    }
+    
+    /**
+     * @notice Vérifie si un score de risque est éligible pour une tranche
+     */
+    function isRiskEligible(uint256 trancheId, uint256 riskScore) external view returns (bool) {
         Tranche storage tranche = tranches[trancheId];
-        
-        // Ajustement basé sur la performance récente
-        if (tranche.defaultRate > 500) { // >5%
-            tranche.riskLevel = tranche.riskLevel * 105 / 100;
-            if (tranche.riskLevel > 950) tranche.riskLevel = 950;
-            
-            // Ajustement des taux d'intérêt
-            tranche.interestRateRangeMin = tranche.interestRateRangeMin * 110 / 100;
-            tranche.interestRateRangeMax = tranche.interestRateRangeMax * 110 / 100;
-        } else if (tranche.defaultRate < 100) { // <1%
-            tranche.riskLevel = tranche.riskLevel * 95 / 100;
-            if (tranche.riskLevel < 100) tranche.riskLevel = 100;
-            
-            // Ajustement des taux d'intérêt
-            tranche.interestRateRangeMin = tranche.interestRateRangeMin * 95 / 100;
-            tranche.interestRateRangeMax = tranche.interestRateRangeMax * 95 / 100;
-        }
+        return riskScore >= tranche.minRiskScore && riskScore <= tranche.maxRiskScore;
     }
-    
-    // Placeholders pour fonctions de redistribution
-    function _redistributeExcess(uint256 trancheId, uint256 excess) private {
-        // À implémenter
-    }
-    
-    function _coverDeficit(uint256 trancheId, uint256 deficit) private {
-        // À implémenter
-    }
-    
-    // Getters
-    function getTrancheCount() external view returns (uint256) {
-        return tranches.length;
-    }
-    
-    function getTrancheDetails(uint256 trancheId) external view returns (
-        string memory name,
-        uint256 riskLevel,
-        uint256 currentAllocation,
-        uint256 defaultRate,
-        uint256 totalProfits,
-        uint256 totalLosses,
-        bool isActive
-    ) {
-        require(trancheId < tranches.length, "Invalid tranche");
-        
-        Tranche memory tranche = tranches[trancheId];
-        return (
-            tranche.name,
-            tranche.riskLevel,
-            tranche.currentAllocation,
-            tranche.defaultRate,
-            tranche.totalProfits,
-            tranche.totalLosses,
-            tranche.isActive
-        );
+}
+
+// Token pour tranche individuelle
+contract TrancheToken is ERC20 {
+    constructor(string memory name, string memory symbol) ERC20(name, symbol) {
+        // Mint initial de 1 million de tokens
+        _mint(msg.sender, 1000000 * 10**18);
     }
 }

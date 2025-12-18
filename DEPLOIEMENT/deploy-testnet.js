@@ -1,333 +1,217 @@
 // scripts/deploy-testnet.js
-const { ethers } = require("hardhat");
-const fs = require("fs");
-const path = require("path");
-
-// Configuration du testnet
-const TESTNET_CONFIG = {
-  network: "polygonMumbai", // ou "sepolia", "goerli"
-  stablecoin: "0x9999f7Fea5938fD3b1E26A12c3f2fb024e194f97", // USDC Mumbai
-  chainlinkOracle: "0xd0D5e3DB44DE05E9F294BB0a3bEEaF030DE24Ada", // ETH/USD Mumbai
-  creditOracle: "0x1C2252aeeD50e0c9B64bDfF2735Ee3C932F5C408", // Oracle de crédit test
-  marketOracle: "0x0715A7794a1dc8e42615F059dD6e406A6594651A", // Oracle marché test
-  regulatoryOracle: "0x4C5F0f90a2D4b518aFba11E22AC9b8F6B031d204", // Oracle réglementaire test
-  treasury: "0x70997970C51812dc3A010C7d01b50e0d17dc79C8", // Trésorerie test
-  kycVerifier: "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC", // Vérificateur KYC test
-  riskManager: "0x90F79bf6EB2c4f870365E785982E1f101E93b906", // Gestionnaire risque test
-  emergencyCouncil: ["0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"] // Conseil d'urgence
-};
+const hre = require("hardhat");
 
 async function main() {
-  console.log("🚀 Déploiement sur Testnet (Mumbai)...");
-  console.log("=========================================");
+  console.log("🚀 Déploiement du protocole PoolSync pour tests...\n");
+
+  // Récupérer le déployeur
+  const [deployer] = await hre.ethers.getSigners();
+  console.log(`Déployeur: ${deployer.address}`);
+  console.log(`Balance initiale: ${hre.ethers.formatEther(await deployer.provider.getBalance(deployer.address))} ETH\n`);
+
+  // 1. Déployer le MockERC20 (stablecoin pour tests)
+  console.log("1. Déploiement du MockERC20 (stablecoin de test)...");
+  const MockERC20 = await hre.ethers.getContractFactory("MockERC20");
+  const stablecoin = await MockERC20.deploy("Test USDC", "USDC", 6); // 6 décimales comme le vrai USDC
+  await stablecoin.waitForDeployment();
+  const stablecoinAddress = await stablecoin.getAddress();
+  console.log(`   ✅ MockERC20 déployé à: ${stablecoinAddress}`);
+  console.log(`   Symbole: ${await stablecoin.symbol()}`);
+  console.log(`   Décimals: ${await stablecoin.decimals()}`);
+
+  // 2. Déployer RiskEngine (avec adresses mock pour les oracles)
+  console.log("\n2. Déploiement du RiskEngine...");
+  const RiskEngine = await hre.ethers.getContractFactory("RiskEngine");
   
-  const [deployer] = await ethers.getSigners();
-  console.log("Compte déployeur:", deployer.address);
-  console.log("Balance:", ethers.utils.formatEther(await deployer.getBalance()), "MATIC");
+  // Créer des adresses mock pour les oracles (on utilise des adresses vides pour tests)
+  const mockCreditOracle = "0x0000000000000000000000000000000000000001";
+  const mockMarketOracle = "0x0000000000000000000000000000000000000002";
   
-  // 1. Déploiement des tokens
-  console.log("\n📦 1. Déploiement des tokens...");
+  const riskEngine = await RiskEngine.deploy(mockCreditOracle, mockMarketOracle);
+  await riskEngine.waitForDeployment();
+  const riskEngineAddress = await riskEngine.getAddress();
+  console.log(`   ✅ RiskEngine déployé à: ${riskEngineAddress}`);
+
+  // 3. Déployer LoanPool
+  console.log("\n3. Déploiement du LoanPool...");
+  const LoanPool = await hre.ethers.getContractFactory("LoanPool");
   
-  // Token de gouvernance
-  const GovernanceToken = await ethers.getContractFactory("GovernanceToken");
-  const governanceToken = await GovernanceToken.deploy();
-  await governanceToken.deployed();
-  console.log("   GovernanceToken:", governanceToken.address);
+  // Utiliser l'adresse du déployeur comme feeCollector
+  const feeCollector = deployer.address;
   
-  // Token de réputation
-  const ReputationToken = await ethers.getContractFactory("ReputationToken");
-  const reputationToken = await ReputationToken.deploy();
-  await reputationToken.deployed();
-  console.log("   ReputationToken:", reputationToken.address);
-  
-  // 2. Déploiement des contrats de base
-  console.log("\n🔧 2. Déploiement des contrats de base...");
-  
-  // KYCRegistry
-  const KYCRegistry = await ethers.getContractFactory("KYCRegistry");
-  const kycRegistry = await KYCRegistry.deploy(deployer.address);
-  await kycRegistry.deployed();
-  console.log("   KYCRegistry:", kycRegistry.address);
-  
-  // AccessController
-  const AccessController = await ethers.getContractFactory("AccessController");
-  const accessController = await AccessController.deploy(
-    deployer.address,
-    deployer.address // DAO temporaire
-  );
-  await accessController.deployed();
-  console.log("   AccessController:", accessController.address);
-  
-  // BondingCurve
-  const BondingCurve = await ethers.getContractFactory("BondingCurve");
-  const bondingCurve = await BondingCurve.deploy(TESTNET_CONFIG.chainlinkOracle);
-  await bondingCurve.deployed();
-  console.log("   BondingCurve:", bondingCurve.address);
-  
-  // LoanNFT
-  const LoanNFT = await ethers.getContractFactory("LoanNFT");
-  const loanNFT = await LoanNFT.deploy(
-    "CrowdLending Positions",
-    "CLP",
-    "https://testnet-api.crowdlending.io/metadata/",
-    "https://testnet-api.crowdlending.io/images/",
-    "https://testnet-api.crowdlending.io/contract.json"
-  );
-  await loanNFT.deployed();
-  console.log("   LoanNFT:", loanNFT.address);
-  
-  // 3. Déploiement des modules avancés
-  console.log("\n⚙️ 3. Déploiement des modules avancés...");
-  
-  // DynamicTranche
-  const DynamicTranche = await ethers.getContractFactory("DynamicTranche");
-  const dynamicTranche = await DynamicTranche.deploy(
-    ethers.constants.AddressZero, // LoanPool sera mis à jour
-    loanNFT.address,
-    TESTNET_CONFIG.creditOracle,
-    TESTNET_CONFIG.marketOracle
-  );
-  await dynamicTranche.deployed();
-  console.log("   DynamicTranche:", dynamicTranche.address);
-  
-  // DecentralizedGuaranteeFund
-  const DecentralizedGuaranteeFund = await ethers.getContractFactory("DecentralizedGuaranteeFund");
-  const dgf = await DecentralizedGuaranteeFund.deploy(TESTNET_CONFIG.stablecoin);
-  await dgf.deployed();
-  console.log("   DecentralizedGuaranteeFund:", dgf.address);
-  
-  // RiskEngine
-  const RiskEngine = await ethers.getContractFactory("RiskEngine");
-  const riskEngine = await RiskEngine.deploy(
-    ethers.constants.AddressZero, // LoanPool sera mis à jour
-    kycRegistry.address,
-    TESTNET_CONFIG.creditOracle,
-    TESTNET_CONFIG.marketOracle,
-    TESTNET_CONFIG.regulatoryOracle
-  );
-  await riskEngine.deployed();
-  console.log("   RiskEngine:", riskEngine.address);
-  
-  // 4. Déploiement du contrat principal
-  console.log("\n🏛️ 4. Déploiement du contrat principal...");
-  
-  const LoanPool = await ethers.getContractFactory("LoanPool");
   const loanPool = await LoanPool.deploy(
-    TESTNET_CONFIG.stablecoin,
-    loanNFT.address,
-    riskEngine.address,
-    dynamicTranche.address,
-    dgf.address
+    stablecoinAddress,
+    riskEngineAddress,
+    feeCollector
   );
-  await loanPool.deployed();
-  console.log("   LoanPool:", loanPool.address);
-  
-  // 5. Mise à jour des références
-  console.log("\n🔄 5. Mise à jour des références...");
-  
-  await dynamicTranche.updateLoanPool(loanPool.address);
-  console.log("   ✓ DynamicTranche -> LoanPool mis à jour");
-  
-  await riskEngine.updateLoanPool(loanPool.address);
-  console.log("   ✓ RiskEngine -> LoanPool mis à jour");
-  
-  // 6. Déploiement des modules complémentaires
-  console.log("\n📊 6. Déploiement des modules complémentaires...");
-  
-  // InsuranceModule
-  const InsuranceModule = await ethers.getContractFactory("InsuranceModule");
-  const insuranceModule = await InsuranceModule.deploy(
-    TESTNET_CONFIG.stablecoin,
-    dgf.address,
-    loanPool.address
+  await loanPool.waitForDeployment();
+  const loanPoolAddress = await loanPool.getAddress();
+  console.log(`   ✅ LoanPool déployé à: ${loanPoolAddress}`);
+  console.log(`   Fee Collector: ${feeCollector}`);
+
+  // 4. Déployer CriteriaFilter
+  console.log("\n4. Déploiement du CriteriaFilter...");
+  const CriteriaFilter = await hre.ethers.getContractFactory("CriteriaFilter");
+  const criteriaFilter = await CriteriaFilter.deploy(loanPoolAddress);
+  await criteriaFilter.waitForDeployment();
+  const criteriaFilterAddress = await criteriaFilter.getAddress();
+  console.log(`   ✅ CriteriaFilter déployé à: ${criteriaFilterAddress}`);
+
+  // 5. Déployer SpecialOfferManager
+  console.log("\n5. Déploiement du SpecialOfferManager...");
+  const SpecialOfferManager = await hre.ethers.getContractFactory("SpecialOfferManager");
+  const specialOfferManager = await SpecialOfferManager.deploy();
+  await specialOfferManager.waitForDeployment();
+  const specialOfferManagerAddress = await specialOfferManager.getAddress();
+  console.log(`   ✅ SpecialOfferManager déployé à: ${specialOfferManagerAddress}`);
+
+  // 6. Configurer les modules dans LoanPool
+  console.log("\n6. Configuration des modules dans LoanPool...");
+  const tx1 = await loanPool.setExternalModules(
+    riskEngineAddress,
+    criteriaFilterAddress,
+    specialOfferManagerAddress
   );
-  await insuranceModule.deployed();
-  console.log("   InsuranceModule:", insuranceModule.address);
-  
-  // SecondaryMarket
-  const SecondaryMarket = await ethers.getContractFactory("SecondaryMarket");
-  const secondaryMarket = await SecondaryMarket.deploy(
-    loanNFT.address,
-    TESTNET_CONFIG.stablecoin,
-    bondingCurve.address,
-    TESTNET_CONFIG.treasury
+  await tx1.wait();
+  console.log("   ✅ Modules configurés");
+
+  // 7. Autoriser le déployeur à créer des pools
+  console.log("\n7. Configuration des permissions...");
+  const tx2 = await loanPool.authorizeCreator(deployer.address, true);
+  await tx2.wait();
+  console.log(`   ✅ ${deployer.address} autorisé à créer des pools`);
+
+  // 8. Configurer les paramètres du protocole
+  console.log("\n8. Configuration des paramètres du protocole...");
+  const tx3 = await loanPool.updateProtocolParameters(
+    50,      // 0.5% de frais (50 points de base)
+    hre.ethers.parseUnits("100", 6),  // 100 USDC minimum
+    hre.ethers.parseUnits("100000", 6), // 100,000 USDC maximum
+    feeCollector
   );
-  await secondaryMarket.deployed();
-  console.log("   SecondaryMarket:", secondaryMarket.address);
-  
-  // RegulatoryReporting
-  const RegulatoryReporting = await ethers.getContractFactory("RegulatoryReporting");
-  const regulatoryReporting = await RegulatoryReporting.deploy(
-    loanPool.address,
-    dgf.address,
-    TESTNET_CONFIG.regulatoryOracle
+  await tx3.wait();
+  console.log("   ✅ Paramètres configurés");
+
+  // 9. Déployer BondingCurve (optionnel pour tests initiaux)
+  console.log("\n9. Déploiement du BondingCurve...");
+  const BondingCurve = await hre.ethers.getContractFactory("BondingCurve");
+  const bondingCurve = await BondingCurve.deploy();
+  await bondingCurve.waitForDeployment();
+  const bondingCurveAddress = await bondingCurve.getAddress();
+  console.log(`   ✅ BondingCurve déployé à: ${bondingCurveAddress}`);
+
+  // 10. Déployer DynamicTranche (optionnel pour tests initiaux)
+  console.log("\n10. Déploiement du DynamicTranche...");
+  const DynamicTranche = await hre.ethers.getContractFactory("DynamicTranche");
+  const dynamicTranche = await DynamicTranche.deploy(
+    0, // poolId 0 pour test
+    loanPoolAddress,
+    "PoolSync Tranche Token",
+    "PSTT"
   );
-  await regulatoryReporting.deployed();
-  console.log("   RegulatoryReporting:", regulatoryReporting.address);
+  await dynamicTranche.waitForDeployment();
+  const dynamicTrancheAddress = await dynamicTranche.getAddress();
+  console.log(`   ✅ DynamicTranche déployé à: ${dynamicTrancheAddress}`);
+
+  // 11. Préparer des tokens pour les tests
+  console.log("\n11. Préparation des tokens de test...");
   
-  // 7. Déploiement de la gouvernance
-  console.log("\n🗳️ 7. Déploiement de la gouvernance...");
-  
-  // TimelockController
-  const TimelockController = await ethers.getContractFactory("TimelockController");
-  const timelock = await TimelockController.deploy(
-    2 * 24 * 60 * 60, // 2 jours en secondes
-    [deployer.address, ...TESTNET_CONFIG.emergencyCouncil],
-    [deployer.address]
-  );
-  await timelock.deployed();
-  console.log("   TimelockController:", timelock.address);
-  
-  // GovernanceDAO
-  const GovernanceDAO = await ethers.getContractFactory("GovernanceDAO");
-  const governanceDAO = await GovernanceDAO.deploy(
-    governanceToken.address,
-    timelock.address,
-    reputationToken.address,
-    loanPool.address,
-    4, // quorum 4%
-    1, // voting delay 1 block
-    45818, // voting period ~7 jours
-    ethers.utils.parseEther("1000") // threshold 1000 tokens
-  );
-  await governanceDAO.deployed();
-  console.log("   GovernanceDAO:", governanceDAO.address);
-  
-  // 8. Configuration des permissions
-  console.log("\n🔐 8. Configuration des permissions...");
-  
-  // Configuration du AccessController
-  await accessController.updateGovernanceDAO(governanceDAO.address);
-  await accessController.grantRole(
-    await accessController.EMERGENCY_COUNCIL_ROLE(),
-    TESTNET_CONFIG.emergencyCouncil[0]
-  );
-  await accessController.grantRole(
-    await accessController.RISK_MANAGER_ROLE(),
-    TESTNET_CONFIG.riskManager
-  );
-  console.log("   ✓ AccessController configuré");
-  
-  // Configuration du KYCRegistry
-  await kycRegistry.grantRole(
-    await kycRegistry.VERIFIER_ROLE(),
-    TESTNET_CONFIG.kycVerifier
-  );
-  console.log("   ✓ KYCRegistry configuré");
-  
-  // Configuration du LoanNFT
-  await loanNFT.grantRole(
-    await loanNFT.MINTER_ROLE(),
-    loanPool.address
-  );
-  await loanNFT.grantRole(
-    await loanNFT.UPDATER_ROLE(),
-    dynamicTranche.address
-  );
-  console.log("   ✓ LoanNFT configuré");
-  
-  // Configuration du RiskEngine
-  await riskEngine.grantRole(
-    await riskEngine.RISK_ANALYST_ROLE(),
-    TESTNET_CONFIG.riskManager
-  );
-  console.log("   ✓ RiskEngine configuré");
-  
-  // Configuration de l'InsuranceModule
-  await insuranceModule.grantRole(
-    await insuranceModule.INSURER_ROLE(),
-    deployer.address // Pour les tests
-  );
-  console.log("   ✓ InsuranceModule configuré");
-  
-  // 9. Transfert de la propriété à la Timelock
-  console.log("\n🏛️ 9. Transfert de la propriété à la Timelock...");
-  
-  // Transférer l'ownership des contrats à la Timelock
-  const contractsToTransfer = [
-    { contract: loanPool, name: "LoanPool" },
-    { contract: dynamicTranche, name: "DynamicTranche" },
-    { contract: dgf, name: "DGF" },
-    { contract: riskEngine, name: "RiskEngine" },
-    { contract: bondingCurve, name: "BondingCurve" },
-    { contract: insuranceModule, name: "InsuranceModule" }
-  ];
-  
-  for (const item of contractsToTransfer) {
-    try {
-      await item.contract.transferOwnership(timelock.address);
-      console.log(`   ✓ ${item.name} transféré à Timelock`);
-    } catch (error) {
-      console.log(`   ⚠️  ${item.name}: ${error.message}`);
-    }
+  // Créer quelques comptes de test
+  const testAccounts = [];
+  for (let i = 0; i < 3; i++) {
+    const wallet = hre.ethers.Wallet.createRandom().connect(deployer.provider);
+    testAccounts.push({
+      address: wallet.address,
+      privateKey: wallet.privateKey
+    });
   }
   
-  // 10. Enregistrement des adresses
-  console.log("\n📝 10. Enregistrement des adresses...");
+  // Mint des tokens pour les comptes de test
+  for (const account of testAccounts) {
+    const mintAmount = hre.ethers.parseUnits("10000", 6); // 10,000 USDC
+    await stablecoin.mint(account.address, mintAmount);
+    console.log(`   💰 ${account.address.slice(0, 8)}... : ${hre.ethers.formatUnits(mintAmount, 6)} USDC mintés`);
+  }
   
+  // Mint aussi pour le déployeur
+  await stablecoin.mint(deployer.address, hre.ethers.parseUnits("50000", 6));
+  console.log(`   💰 ${deployer.address.slice(0, 8)}... : 50,000 USDC mintés`);
+
+  // 12. Approve LoanPool pour dépenser les tokens
+  console.log("\n12. Configuration des approvals...");
+  for (const account of [...testAccounts, { address: deployer.address }]) {
+    // Pour les testAccounts, on ne peut pas appeler approve directement
+    // On utilise le déployeur pour les approuver
+    const approveAmount = hre.ethers.parseUnits("100000", 6);
+    await stablecoin.mintAndApprove(account.address, approveAmount, loanPoolAddress);
+  }
+  console.log("   ✅ Approvals configurés");
+
+  console.log("\n" + "=".repeat(70));
+  console.log("🎉 DÉPLOIEMENT COMPLET TERMINÉ !");
+  console.log("=".repeat(70));
+  
+  console.log("\n📋 RÉCAPITULATIF DES ADRESSES:");
+  console.log("═".repeat(70));
+  console.log(`MockERC20 (USDC):         ${stablecoinAddress}`);
+  console.log(`RiskEngine:               ${riskEngineAddress}`);
+  console.log(`LoanPool:                 ${loanPoolAddress}`);
+  console.log(`CriteriaFilter:           ${criteriaFilterAddress}`);
+  console.log(`SpecialOfferManager:      ${specialOfferManagerAddress}`);
+  console.log(`BondingCurve:             ${bondingCurveAddress}`);
+  console.log(`DynamicTranche:           ${dynamicTrancheAddress}`);
+  console.log(`Fee Collector:            ${feeCollector}`);
+  
+  console.log("\n👥 COMPTES DE TEST:");
+  console.log("═".repeat(70));
+  console.log(`Déployeur:                ${deployer.address}`);
+  for (let i = 0; i < testAccounts.length; i++) {
+    console.log(`Test Account ${i + 1}:         ${testAccounts[i].address}`);
+  }
+  
+  console.log("\n🚀 POUR COMMENCER LES TESTS:");
+  console.log("═".repeat(70));
+  console.log("1. Exécutez les tests unitaires:");
+  console.log("   npx hardhat test");
+  console.log("\n2. Créez un premier pool de test:");
+  console.log("   npx hardhat run scripts/create-test-pool.js");
+  console.log("\n3. Pour interagir avec les contrats:");
+  console.log(`   Utilisez l'adresse LoanPool: ${loanPoolAddress}`);
+  
+  console.log("\n💡 ASTUCES POUR LES TESTS:");
+  console.log("═".repeat(70));
+  console.log("• Tous les contrats utilisent le MockERC20 (6 décimales)");
+  console.log("• Les comptes de test ont 10,000 USDC chacun");
+  console.log("• Le déployeur a 50,000 USDC et peut créer des pools");
+  console.log("• Les approvals sont déjà configurés pour LoanPool");
+
+  // Sauvegarder les adresses dans un fichier pour référence
   const addresses = {
-    network: TESTNET_CONFIG.network,
+    stablecoin: stablecoinAddress,
+    riskEngine: riskEngineAddress,
+    loanPool: loanPoolAddress,
+    criteriaFilter: criteriaFilterAddress,
+    specialOfferManager: specialOfferManagerAddress,
+    bondingCurve: bondingCurveAddress,
+    dynamicTranche: dynamicTrancheAddress,
+    feeCollector: feeCollector,
+    testAccounts: testAccounts.map(a => a.address),
     deployer: deployer.address,
-    timestamp: new Date().toISOString(),
-    contracts: {
-      governanceToken: governanceToken.address,
-      reputationToken: reputationToken.address,
-      kycRegistry: kycRegistry.address,
-      accessController: accessController.address,
-      bondingCurve: bondingCurve.address,
-      loanNFT: loanNFT.address,
-      dynamicTranche: dynamicTranche.address,
-      dgf: dgf.address,
-      riskEngine: riskEngine.address,
-      loanPool: loanPool.address,
-      insuranceModule: insuranceModule.address,
-      secondaryMarket: secondaryMarket.address,
-      regulatoryReporting: regulatoryReporting.address,
-      timelock: timelock.address,
-      governanceDAO: governanceDAO.address
-    },
-    configuration: TESTNET_CONFIG
+    network: hre.network.name,
+    timestamp: new Date().toISOString()
   };
-  
-  // Sauvegarde dans un fichier
-  const addressesDir = path.join(__dirname, "..", "deployments");
-  if (!fs.existsSync(addressesDir)) {
-    fs.mkdirSync(addressesDir, { recursive: true });
-  }
-  
-  const filename = `deployment-${TESTNET_CONFIG.network}-${Date.now()}.json`;
+
+  const fs = require('fs');
   fs.writeFileSync(
-    path.join(addressesDir, filename),
+    'deployment-addresses.json',
     JSON.stringify(addresses, null, 2)
   );
   
-  console.log(`   ✓ Adresses sauvegardées dans: deployments/${filename}`);
-  
-  // 11. Affichage du résumé
-  console.log("\n✅ DÉPLOIEMENT TERMINÉ AVEC SUCCÈS!");
-  console.log("=========================================");
-  console.log("\n📋 RÉSUMÉ DES ADRESSES:");
-  console.log("=========================================");
-  
-  for (const [name, address] of Object.entries(addresses.contracts)) {
-    console.log(`${name.padEnd(25)}: ${address}`);
-  }
-  
-  console.log("\n🔗 Liens d'exploration:");
-  console.log(`Polygon Scan: https://mumbai.polygonscan.com/`);
-  console.log(`Contract Addresses: deployments/${filename}`);
-  
-  console.log("\n🚀 Prochaines étapes:");
-  console.log("1. Distribuer des tokens de gouvernance aux testeurs");
-  console.log("2. Configurer le frontend avec les adresses ci-dessus");
-  console.log("3. Exécuter les tests d'intégration");
-  console.log("4. Effectuer des tests de charge");
+  console.log("\n📄 Les adresses ont été sauvegardées dans 'deployment-addresses.json'");
 }
 
-// Gestion des erreurs
-main()
-  .then(() => process.exit(0))
-  .catch((error) => {
-    console.error("❌ Erreur lors du déploiement:", error);
-    process.exit(1);
-  });
+main().catch((error) => {
+  console.error("❌ Erreur lors du déploiement:");
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -1,16 +1,9 @@
-// hardhat.config.js
-require("@nomiclabs/hardhat-waffle");
-require("@nomiclabs/hardhat-etherscan");
-require("hardhat-gas-reporter");
-require("solidity-coverage");
+require("@nomicfoundation/hardhat-toolbox");
 require("dotenv").config();
-
-const PRIVATE_KEY = process.env.PRIVATE_KEY;
-const POLYGONSCAN_API_KEY = process.env.POLYGONSCAN_API_KEY;
 
 module.exports = {
   solidity: {
-    version: "0.8.19",
+    version: "0.8.20",
     settings: {
       optimizer: {
         enabled: true,
@@ -20,37 +13,17 @@ module.exports = {
   },
   networks: {
     hardhat: {
-      chainId: 1337
+      chainId: 31337,
+      // Pour tests locaux
     },
-    polygonMumbai: {
-      url: "https://rpc-mumbai.maticvigil.com",
-      accounts: [PRIVATE_KEY],
-      gasPrice: 35000000000,
-      timeout: 120000
-    },
-    polygon: {
-      url: "https://polygon-rpc.com",
-      accounts: [PRIVATE_KEY],
-      gasPrice: 50000000000,
-      timeout: 120000
-    },
-    sepolia: {
-      url: "https://rpc.sepolia.org",
-      accounts: [PRIVATE_KEY]
+    localhost: {
+      url: "http://127.0.0.1:8545",
     }
   },
-  etherscan: {
-    apiKey: {
-      polygon: POLYGONSCAN_API_KEY,
-      polygonMumbai: POLYGONSCAN_API_KEY
-    }
-  },
-  gasReporter: {
-    enabled: process.env.REPORT_GAS === "true",
-    currency: "USD",
-    gasPrice: 50
-  },
-  mocha: {
-    timeout: 40000
+  paths: {
+    sources: "./contracts",
+    tests: "./test",
+    cache: "./cache",
+    artifacts: "./artifacts"
   }
 };
